@@ -190,6 +190,7 @@ test-suite lsp-export-server-test
       Spec
       Spec.Deps
       Spec.Locate
+      Spec.Pages
       Spec.Protocol
       Spec.Server
       Spec.Xdelta

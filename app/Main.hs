@@ -1,5 +1,6 @@
 module Main (main) where
 
+import Control.Monad (forM_)
 import qualified Data.ByteString as B
 import qualified Data.Map as M
 import Data.Text (Text)
@@ -78,9 +79,12 @@ main = do
           Left (RenderFailure code msg) -> do
             T.hPutStrLn stderr msg
             exitWith (ExitFailure (case code of { 0 -> 1; n -> n }))
-          Right (RenderResult {resultBytes}) -> do
+          Right (RenderResult {resultFiles}) -> do
             createDirectoryIfMissing True (takeDirectory output)
-            B.writeFile output resultBytes
+            case resultFiles of
+              [(_, bytes)] -> B.writeFile output bytes
+              _ -> forM_ (zip [1 :: Int ..] resultFiles) $ \(page, (_, bytes)) ->
+                B.writeFile (dropExtension output <> "-" <> show page <.> takeExtension output) bytes
   where
     handleFor = \case
       LogStdout -> stdout

@@ -31,9 +31,14 @@ with these variables:
 | `RENDER_WORK` | the task's work directory holding `src/`, `overlay/` and `out/` |
 | `RENDER_JOB`, `RENDER_FORMAT` | the document's base name and the output extension |
 | `RENDER_OUTPUT` | where to write the result: `RENDER_OUT/RENDER_JOB.RENDER_FORMAT` |
+| `RENDER_PAGES` | an empty directory: a format that holds one page per file writes the pages here instead of `RENDER_OUTPUT`, named so that shorter names sort first and equal lengths sort by name (`main-1.svg` … `main-10.svg`, or zero-padded) |
 | `RENDER_DEPS` | optional: write the files read, one path per line, absolute or relative to the directory |
 | `RENDER_EPOCH` | a Unix time to use for timestamps in the output (`SOURCE_DATE_EPOCH`), fixed per task so unchanged input gives unchanged bytes |
 | `RENDER_OPT_<key>` | each `-o key=value` from the command line and each option in the start request |
+
+Paged output goes out as one file per page, in page order, each diffed against the same page of the
+last render; a change in the page count sends every page in full. The one-shot `render` writes them
+as `out-1.svg`, `out-2.svg`, … for an OUTPUT of `out.svg`.
 
 Its stdout and stderr are streamed to the client as the log. A non-zero exit reports an error with
 that exit code. Paths listed in `RENDER_DEPS` under `RENDER_SRC` or `RENDER_OVERLAY` are mapped
