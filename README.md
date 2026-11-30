@@ -55,7 +55,7 @@ LaTeX. It runs in the document's directory with `RENDER_DOCUMENT`, `RENDER_JOB`,
 |---|---|
 | `RENDER_QUERY` | `forward` or `inverse` |
 | `RENDER_SOURCE`, `RENDER_LINE`, `RENDER_COLUMN` | forward: the file as the render program saw it (the copy under `RENDER_WORK` for a buffer), and a one-based line and column |
-| `RENDER_PAGE`, `RENDER_X`, `RENDER_Y` | inverse: a one-based page, and a point on it in PDF points from its top-left corner |
+| `RENDER_PAGE`, `RENDER_X`, `RENDER_Y` | inverse: a one-based page, and a point on it from its top-left corner, in the output's units: PDF points, an SVG's user units, a PNG's pixels |
 | `RENDER_RESULT` | where to write the answer: for forward, one `page left top width height` line per box the source covers, in the same units; for inverse, one `line column file` line, one-based. Nothing when there is no match |
 
 After each render that follows an edit, the server locates the edit and sends the boxes with the
