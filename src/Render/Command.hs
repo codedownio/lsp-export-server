@@ -55,7 +55,6 @@ data RenderRequest = RenderRequest {
   }
 
 data RenderResult = RenderResult {
-  -- | One file, or one per page in page order
   resultFiles :: [(Text, ByteString)]
   , resultDeps :: [FilePath]
   , resultTimings :: [Timing]

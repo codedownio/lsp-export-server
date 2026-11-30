@@ -1,6 +1,6 @@
 module TestLib.Session (
   setupDocument
-  , setupPagedDocument
+  , setUpPagedDocument
   , writeScript
   , withServer
   , start
@@ -50,9 +50,8 @@ setupDocument = do
   |]
   return (docDir, script)
 
--- | Each line of the document is rendered as its own page
-setupPagedDocument :: HasBaseContext context => String -> ExampleT context IO (FilePath, FilePath)
-setupPagedDocument contents = do
+setUpPagedDocument :: HasBaseContext context => String -> ExampleT context IO (FilePath, FilePath)
+setUpPagedDocument contents = do
   Just dir <- getCurrentFolder
   let docDir = dir </> "doc"
   liftIO $ createDirectoryIfMissing True docDir

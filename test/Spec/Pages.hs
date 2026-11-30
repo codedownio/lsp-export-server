@@ -16,7 +16,7 @@ import TestLib.Session
 tests :: HasBaseContext context => SpecFree context IO ()
 tests = describe "pages" $ do
   it "sends a file per page in page order, each diffed against the same page of the last render" $ do
-    (docDir, script) <- setupPagedDocument "a\nb\n"
+    (docDir, script) <- setUpPagedDocument "a\nb\n"
     (first, second) <- withServer docDir ["--render", script] $ do
       doc <- start docDir 50 mempty
       (_, _, first) <- untilOutput
@@ -31,7 +31,7 @@ tests = describe "pages" $ do
     rebuilt `shouldBe` [Right "a\n", Right "B\n"]
 
   it "sends every page in full when the page count changes" $ do
-    (docDir, script) <- setupPagedDocument "a\nb\n"
+    (docDir, script) <- setUpPagedDocument "a\nb\n"
     second <- withServer docDir ["--render", script] $ do
       doc <- start docDir 50 mempty
       _ <- untilOutput
@@ -43,7 +43,7 @@ tests = describe "pages" $ do
     outputFilesDecoded second `shouldBe` [(T.pack [i|main-#{n}.txt|], EncodingFull, BC.pack (show n <> "\n")) | n <- [1 .. 10 :: Int]]
 
   it "drops the pages of the previous render" $ do
-    (docDir, script) <- setupPagedDocument "a\nb\nc\n"
+    (docDir, script) <- setUpPagedDocument "a\nb\nc\n"
     second <- withServer docDir ["--render", script] $ do
       doc <- start docDir 50 mempty
       _ <- untilOutput
