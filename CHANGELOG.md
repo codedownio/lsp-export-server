@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3.0
+
+- Render programs can write one file per page into the new `RENDER_PAGES` directory. Each page goes
+  out as its own `OutputFile`, in page order, diffed against the same page of the last render when
+  the page count is unchanged. The one-shot `render` command writes `out-1.svg`, `out-2.svg`, ….
+
 ## 0.1.2.0
 
 - A forward locate answers with every box the source position covers, one line each. Outputs carry
