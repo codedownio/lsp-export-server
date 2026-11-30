@@ -48,7 +48,7 @@ data Task = Task {
   , taskDeps :: TVar (Set FilePath)
   , taskDepHashes :: TVar (Map FilePath (Maybe B.ByteString))
   , taskVersion :: TVar (Maybe Int32)
-  , taskLast :: TVar (Maybe (Int, B.ByteString))
+  , taskLast :: TVar (Maybe (Int, [(Text, B.ByteString)]))
   , taskNextRenderId :: TVar Int
   , taskWorker :: TVar (Maybe (Async ()))
   }

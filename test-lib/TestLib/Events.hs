@@ -5,6 +5,7 @@ module TestLib.Events (
   , untilStatus
   , fullBytes
   , patchBytes
+  , outputFilesDecoded
   ) where
 
 import Control.Monad.IO.Class (liftIO)
@@ -12,6 +13,7 @@ import qualified Data.Aeson as A
 import Data.ByteString (ByteString)
 import qualified Data.ByteString.Base64 as B64
 import Data.String.Interpolate
+import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as T
 import GHC.TypeLits (symbolVal)
@@ -71,3 +73,7 @@ patchBytes _ = error "expected an xdelta3 output"
 fileBytes :: OutputParams -> ByteString
 fileBytes (OutputParams {outputFiles = [f]}) = B64.decodeLenient (T.encodeUtf8 (outputFileBytes f))
 fileBytes _ = error "expected exactly one output file"
+
+outputFilesDecoded :: OutputParams -> [(Text, OutputEncoding, ByteString)]
+outputFilesDecoded (OutputParams {outputFiles}) =
+  [(outputFileName f, outputFileEncoding f, B64.decodeLenient (T.encodeUtf8 (outputFileBytes f))) | f <- outputFiles]

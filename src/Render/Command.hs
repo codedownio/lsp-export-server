@@ -11,11 +11,11 @@ module Render.Command (
   , workPathFor
   ) where
 
-import Control.Monad (forM_, unless)
+import Control.Monad (forM, forM_, unless)
 import Data.ByteString (ByteString)
 import qualified Data.ByteString as B
 import Data.IORef
-import Data.List (isPrefixOf, nub)
+import Data.List (isPrefixOf, nub, sortOn)
 import Data.Map (Map)
 import qualified Data.Map as M
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
@@ -55,8 +55,8 @@ data RenderRequest = RenderRequest {
   }
 
 data RenderResult = RenderResult {
-  resultFileName :: Text
-  , resultBytes :: ByteString
+  -- | One file, or one per page in page order
+  resultFiles :: [(Text, ByteString)]
   , resultDeps :: [FilePath]
   , resultTimings :: [Timing]
   }
@@ -76,10 +76,15 @@ render cmd req@(RenderRequest {..}) = do
   let job = dropExtension (takeFileName requestEntryPath)
   let format = T.unpack (fromMaybe "" (M.lookup "format" requestOptions))
   let output = requestWorkDir </> "out" </> job <.> format
+  let pagesDir = requestWorkDir </> "pages"
   let depsFile = requestWorkDir </> "deps"
   doesFileExist depsFile >>= \case
     True -> removeFile depsFile
     False -> return ()
+  doesDirectoryExist pagesDir >>= \case
+    True -> removeDirectoryRecursive pagesDir
+    False -> return ()
+  createDirectoryIfMissing True pagesDir
   let vars = [
         ("RENDER_PHASE", case requestSettle of { True -> "settle"; False -> "quick" })
         , ("RENDER_DOCUMENT", requestEntryPath)
@@ -91,6 +96,7 @@ render cmd req@(RenderRequest {..}) = do
         , ("RENDER_SRC", requestWorkDir </> "src")
         , ("RENDER_OVERLAY", requestWorkDir </> "overlay")
         , ("RENDER_OUT", requestWorkDir </> "out")
+        , ("RENDER_PAGES", pagesDir)
         , ("RENDER_DEPS", depsFile)
         , ("RENDER_EPOCH", show requestEpoch)
         ] <> [("RENDER_OPT_" <> T.unpack k, T.unpack v) | (k, v) <- M.toList requestOptions]
@@ -106,15 +112,17 @@ render cmd req@(RenderRequest {..}) = do
   case code of
     ExitFailure n -> throwIO (RenderFailure n [i|#{name} exited with code #{n}|])
     ExitSuccess -> return ()
-  bytes <- doesFileExist output >>= \case
-    True -> B.readFile output
-    False -> throwIO (RenderFailure 1 [i|#{name} exited with code 0 but wrote no #{output}|])
+  pages <- sortOn (\p -> (length p, p)) <$> listDirectory pagesDir
+  files <- case pages of
+    [] -> doesFileExist output >>= \case
+      True -> (\bytes -> [(T.pack (job <.> format), bytes)]) <$> B.readFile output
+      False -> throwIO (RenderFailure 1 [i|#{name} exited with code 0 but wrote no #{output}|])
+    _ -> forM pages $ \page -> (T.pack page,) <$> B.readFile (pagesDir </> page)
   deps <- doesFileExist depsFile >>= \case
     True -> map T.unpack . filter (not . T.null) . T.lines <$> T.readFile depsFile
     False -> return []
   return RenderResult {
-    resultFileName = T.pack (job <.> format)
-    , resultBytes = bytes
+    resultFiles = files
     , resultDeps = mapDeps entryDir requestEntryPath requestWorkDir deps
     , resultTimings = [Timing (T.pack name) ms]
     }
@@ -202,6 +210,7 @@ runLocate exe entryPath workDir format query = withTempFile workDir "located" $ 
         , ("RENDER_OUTPUT", workDir </> "out" </> job <.> T.unpack format)
         , ("RENDER_WORK", workDir)
         , ("RENDER_OUT", workDir </> "out")
+        , ("RENDER_PAGES", workDir </> "pages")
         , ("RENDER_RESULT", resultFile)
         ] <> query
   env <- (vars <>) . filter ((`notElem` map fst vars) . fst) <$> getEnvironment

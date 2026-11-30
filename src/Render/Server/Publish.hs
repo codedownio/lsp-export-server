@@ -3,6 +3,7 @@ module Render.Server.Publish (
   , hashFile
   ) where
 
+import Control.Monad (forM)
 import qualified Crypto.Hash.SHA256 as SHA256
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Base64 as B64
@@ -26,13 +27,15 @@ publish env task (RenderResult {..}) positions overlayPaths version ms = do
   resync <- atomically (swapTVar (taskResync task) False)
   lastOutput <- readTVarIO (taskLast task)
   encoded <- case lastOutput of
-    Just (_, baseBytes) | not resync, baseBytes == resultBytes -> return Nothing
-    Just (baseId, baseBytes) | not resync -> Xdelta.encode resultBytes baseBytes >>= \case
-      Right patch -> return (Just (EncodingXdelta3, Just baseId, patch))
-      Left err -> do
-        logLine [i|xdelta3 failed, sending a full output: #{err}|]
-        return (Just (EncodingFull, Nothing, resultBytes))
-    _ -> return (Just (EncodingFull, Nothing, resultBytes))
+    Just (_, baseFiles) | not resync, baseFiles == resultFiles -> return Nothing
+    Just (baseId, baseFiles) | not resync, length baseFiles == length resultFiles ->
+      fmap (Just . (Just baseId,)) $ forM (zip resultFiles baseFiles) $ \((name, bytes), (_, baseBytes)) ->
+        Xdelta.encode bytes baseBytes >>= \case
+          Right patch -> return (name, EncodingXdelta3, patch, B.length bytes)
+          Left err -> do
+            logLine [i|xdelta3 failed on #{name}, sending it in full: #{err}|]
+            return (name, EncodingFull, bytes, B.length bytes)
+    _ -> return (Just (Nothing, [(name, EncodingFull, bytes, B.length bytes) | (name, bytes) <- resultFiles]))
 
   let diskDeps = filter (`notElem` (taskEntryPath task : overlayPaths)) resultDeps
   hashes <- M.fromList <$> mapM (\p -> (p,) <$> hashFile p) diskDeps
@@ -41,23 +44,27 @@ publish env task (RenderResult {..}) positions overlayPaths version ms = do
     writeTVar (taskDepHashes task) hashes
   case encoded of
     Nothing -> return Nothing
-    Just (encoding, baseId, bytes) -> do
+    Just (baseId, files) -> do
       renderId <- atomically $ stateTVar (taskNextRenderId task) (\n -> (n, n + 1))
-      atomically $ writeTVar (taskLast task) (Just (renderId, resultBytes))
+      atomically $ writeTVar (taskLast task) (Just (renderId, resultFiles))
       send env methodOutput $ OutputParams {
         outputTaskId = taskId task
         , outputRenderId = renderId
         , outputBaseRenderId = baseId
         , outputDocumentVersion = version
-        , outputFiles = [OutputFile resultFileName encoding (T.decodeUtf8 (B64.encode bytes)) (B.length resultBytes)]
+        , outputFiles = [OutputFile name encoding (T.decodeUtf8 (B64.encode bytes)) size | (name, encoding, bytes, size) <- files]
         , outputDeps = diskDeps
         , outputRenderMs = ms
         , outputTimings = resultTimings
         , outputPositions = case positions of { [] -> Nothing; ps -> Just ps }
         }
-      return $ Just $ case encoding of
-        EncodingFull -> [i|sent the full #{B.length bytes}B output as render #{renderId}|]
-        EncodingXdelta3 -> [i|output changed, sent a #{B.length bytes}B diff as render #{renderId}|]
+      let sentBytes = sum [B.length bytes | (_, _, bytes, _) <- files]
+      let pages = case files of
+            [_] -> "" :: Text
+            _ -> [i| across #{length files} files|]
+      return $ Just $ case baseId of
+        Nothing -> [i|sent the full #{sentBytes}B output#{pages} as render #{renderId}|]
+        Just _ -> [i|output changed, sent #{sentBytes}B of diffs#{pages} as render #{renderId}|]
 
 hashFile :: FilePath -> IO (Maybe B.ByteString)
 hashFile path = doesFileExist path >>= \case

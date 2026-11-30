@@ -1,5 +1,6 @@
 module TestLib.Session (
   setupDocument
+  , setupPagedDocument
   , writeScript
   , withServer
   , start
@@ -46,6 +47,24 @@ setupDocument = do
     echo "$RENDER_PHASE" >> "$RENDER_OUTPUT"
     if [ -n "${RENDER_OPT_flavor:-}" ]; then echo "flavor=$RENDER_OPT_flavor size=${RENDER_OPT_size:-}" >> "$RENDER_OUTPUT"; fi
     printf '%s\\n' "$RENDER_ENTRY" "$inc" /nix/store/abc-lib/x > "$RENDER_DEPS"
+  |]
+  return (docDir, script)
+
+-- | Each line of the document is rendered as its own page
+setupPagedDocument :: HasBaseContext context => String -> ExampleT context IO (FilePath, FilePath)
+setupPagedDocument contents = do
+  Just dir <- getCurrentFolder
+  let docDir = dir </> "doc"
+  liftIO $ createDirectoryIfMissing True docDir
+  liftIO $ writeFile (docDir </> "main.txt") contents
+  script <- writeScript dir "render-pages.sh" [__i|
+    \#!/bin/sh
+    set -e
+    n=0
+    while IFS= read -r line; do
+      n=$((n + 1))
+      echo "$line" > "$RENDER_PAGES/$RENDER_JOB-$n.$RENDER_FORMAT"
+    done < "$RENDER_ENTRY"
   |]
   return (docDir, script)
 
